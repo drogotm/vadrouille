@@ -21,6 +21,7 @@ npm run verify           # typecheck + tests + secrets (lancé automatiquement a
 npm run check:functions  # type-check Deno des Edge Functions (télécharge Deno via npx)
 npm run build:web        # export web statique dans dist/
 npm run smoke:supabase   # essai RÉEL : parcours à 5 comptes sur le projet Supabase de .env
+npm run mcp              # serveur MCP (stdio) : moteur + catalogue pour un agent (voir mcp/README.md)
 ```
 
 ## Règles du dépôt
@@ -251,3 +252,13 @@ _(liste tenue à jour au fil du développement — chaque entrée : décision + 
     4 invités, calcul, vote) et page d'invitation vérifiée sur l'URL en ligne.
     - `prepare-web-deploy.ts` : sous Windows, le renommage du dossier des polices échouait
       (EPERM) ; repli sur copie puis suppression.
+29. **Serveur MCP** (13 déc. 2026, Salim, cours Agentic AI et Advanced AI) : dossier `mcp/`,
+    stdio, local. Il importe le moteur et le seed tels quels (aucune copie) et expose 4 tools
+    (`search_destinations`, `estimate_budget`, `simulate_group`, `booking_links`), 2 resources
+    (catalogue, règles) et 1 prompt. **Lecture seule, sans clé, sans Supabase** : un agent choisit
+    lui-même ses appels et ce qu'il écrit, on ne peut donc pas lui confier le passe-partout
+    `service_role` sans risquer d'exposer les réponses privées. `simulate_group` ne travaille que
+    sur une bande fictive saisie dans la conversation, validée par `parseAnswers` comme une vraie
+    réponse. MCP plutôt que chatbot intégré : le même moteur devient utilisable par n'importe quel
+    agent, sans ajouter de LLM ni de clé d'API dans l'app. Dépendances de dev :
+    `@modelcontextprotocol/sdk`, `zod`. Testé par `tests/mcp.test.ts` (client MCP en mémoire).

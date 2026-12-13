@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "vadrouille": {
+      "command": "node",
+      "args": ["--no-warnings", "mcp/index.ts"]
+    }
+  }
+}
