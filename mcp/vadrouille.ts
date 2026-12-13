@@ -9,6 +9,7 @@
  */
 import {
   type Cadre,
+  type Catalog,
   CITIES,
   type CityId,
   type ComfortId,
@@ -207,7 +208,8 @@ export interface SimulateInput {
   weekends?: string[];
 }
 
-export function simulateGroup(input: SimulateInput, today = new Date()) {
+/** `catalog` : par défaut les 40 destinations ; search_by_vibe passe une shortlist. */
+export function simulateGroup(input: SimulateInput, today = new Date(), catalog?: Catalog) {
   const weekends = input.weekends?.length ? input.weekends : upcomingWeekends(3, today);
   const engineMembers: EngineMember[] = [];
   const names = new Map<string, string>();
@@ -243,7 +245,7 @@ export function simulateGroup(input: SimulateInput, today = new Date()) {
     engineMembers.push({ id, answers });
   });
 
-  const result = decide({ weekends, members: engineMembers });
+  const result = decide({ weekends, members: engineMembers, catalog });
 
   return {
     status: result.status,

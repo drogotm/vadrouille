@@ -4,7 +4,7 @@
  *   node mcp/index.ts             ← lancé par le client MCP (Claude Desktop, Claude Code, Inspector)
  *
  * Il expose à un agent le MOTEUR de décision et le CATALOGUE public de Vadrouille :
- * 4 tools, 2 resources et 1 prompt. Aucune clé, aucun accès à Supabase, aucune réservation.
+ * 5 tools, 2 resources et 1 prompt. Aucune clé, aucun accès à Supabase, aucune réservation.
  * La logique est dans `vadrouille.ts` ; ce fichier ne fait que décrire les tools à l'agent
  * (nom, description, schéma des paramètres) et brancher le transport.
  */
@@ -19,6 +19,7 @@ import {
   ENVIES,
   TRANSPORT_MODES,
 } from '../supabase/functions/_shared/engine/index.ts';
+import { searchByVibe } from './vibe.ts';
 import {
   bookingLinks,
   catalogResource,
@@ -36,6 +37,23 @@ const mode = z.enum(TRANSPORT_MODES as [string, ...string[]]);
 const comfort = z.enum(COMFORT_IDS as [string, ...string[]]);
 const criterion = z.enum(CRITERIA as [string, ...string[]]);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'date au format AAAA-MM-JJ');
+
+/** Un membre d'une bande FICTIVE (même vocabulaire que le questionnaire de l'app). */
+const member = z.object({
+  name: z.string(),
+  city: city,
+  budgetMax: z.number().min(0).describe('budget max tout compris, € par personne'),
+  maxTravelHours: z.number().optional().describe('trajet aller max (h), 4 par défaut'),
+  transports: z.array(mode).optional().describe('vide = tous'),
+  cadres: z.array(cadre).optional(),
+  envies: z.array(envie).optional(),
+  comfort: z.number().int().min(0).max(2).optional().describe('0 roots, 1 confortable, 2 premium'),
+  weather: z.number().int().min(0).max(2).optional().describe('0 peu importe, 1 cool, 2 important'),
+  ambiance: z.number().min(0).max(1).optional().describe('0 chill → 1 intense'),
+  mustHave: z.array(criterion).optional().describe('critères indispensables (éliminatoires)'),
+  flexible: z.array(criterion).optional().describe('critères négociables'),
+  availability: z.record(z.string(), z.enum(['yes', 'maybe', 'no'])).optional(),
+});
 
 /** Réponse d'un tool : du JSON lisible par l'agent. */
 const reply = (data: unknown) => ({
@@ -99,31 +117,32 @@ export function createServer(): McpServer {
         "Score, l'explication, et le budget de chacun. Si rien ne passe, dit quel critère bloque. " +
         'Le score est calculé de façon déterministe, sans LLM.',
       inputSchema: {
-        members: z
-          .array(
-            z.object({
-              name: z.string(),
-              city: city,
-              budgetMax: z.number().min(0).describe('budget max tout compris, € par personne'),
-              maxTravelHours: z.number().optional().describe('trajet aller max (h), 4 par défaut'),
-              transports: z.array(mode).optional().describe('vide = tous'),
-              cadres: z.array(cadre).optional(),
-              envies: z.array(envie).optional(),
-              comfort: z.number().int().min(0).max(2).optional().describe('0 roots, 1 confortable, 2 premium'),
-              weather: z.number().int().min(0).max(2).optional().describe('0 peu importe, 1 cool, 2 important'),
-              ambiance: z.number().min(0).max(1).optional().describe('0 chill → 1 intense'),
-              mustHave: z.array(criterion).optional().describe('critères indispensables (éliminatoires)'),
-              flexible: z.array(criterion).optional().describe('critères négociables'),
-              availability: z.record(z.string(), z.enum(['yes', 'maybe', 'no'])).optional(),
-            }),
-          )
-          .min(2)
-          .max(15),
+        members: z.array(member).min(2).max(15),
         weekends: z.array(isoDate).optional().describe('vendredis candidats ; par défaut les 3 prochains'),
       },
       annotations: readOnly,
     },
     async (args) => reply(simulateGroup(args as Parameters<typeof simulateGroup>[0])),
+  );
+
+  server.registerTool(
+    'search_by_vibe',
+    {
+      title: 'Chercher par envie (embeddings)',
+      description:
+        "Recherche sémantique : décris l'envie en langage libre (« un week-end cosy et gourmand », " +
+        '« décompresser après les partiels ») ; un modèle d’embeddings local trouve les destinations ' +
+        'dont la description a le sens le plus proche (shortlist). Si une bande est fournie, le moteur ' +
+        'déterministe de Vadrouille choisit ensuite les 3 options DANS cette shortlist.',
+      inputSchema: {
+        query: z.string().min(3).describe("l'envie, en langage naturel"),
+        shortlist: z.number().int().min(3).max(20).optional().describe('taille de la shortlist (8 par défaut)'),
+        members: z.array(member).min(2).max(15).optional().describe('bande fictive (optionnel)'),
+        weekends: z.array(isoDate).optional(),
+      },
+      annotations: readOnly,
+    },
+    async (args) => reply(await searchByVibe(args as Parameters<typeof searchByVibe>[0])),
   );
 
   server.registerTool(

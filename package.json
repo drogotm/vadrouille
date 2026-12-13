@@ -38,6 +38,7 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.8",
+    "@huggingface/transformers": "^4.3.2",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@types/node": "^24.19.1",
     "@types/react": "~19.2.2",
@@ -61,7 +62,9 @@
     "smoke:supabase": "node --env-file=.env scripts/smoke-supabase.ts",
     "build:web": "expo export --platform web && node scripts/prepare-web-deploy.ts",
     "prepare": "git config core.hooksPath .githooks 2>/dev/null || true",
-    "mcp": "node mcp/index.ts"
+    "mcp": "node mcp/index.ts",
+    "embeddings": "node --no-warnings scripts/build-embeddings.ts",
+    "eval:embeddings": "node --no-warnings scripts/eval-embeddings.ts"
   },
   "private": true
 }

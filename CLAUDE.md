@@ -22,6 +22,8 @@ npm run check:functions  # type-check Deno des Edge Functions (télécharge Deno
 npm run build:web        # export web statique dans dist/
 npm run smoke:supabase   # essai RÉEL : parcours à 5 comptes sur le projet Supabase de .env
 npm run mcp              # serveur MCP (stdio) : moteur + catalogue pour un agent (voir mcp/README.md)
+npm run embeddings       # recalcule mcp/embeddings.json (après une modif des descriptions)
+npm run eval:embeddings  # mesure hit@5 / MRR de la recherche par envie sur 8 requêtes test
 ```
 
 ## Règles du dépôt
@@ -262,3 +264,16 @@ _(liste tenue à jour au fil du développement — chaque entrée : décision + 
     réponse. MCP plutôt que chatbot intégré : le même moteur devient utilisable par n'importe quel
     agent, sans ajouter de LLM ni de clé d'API dans l'app. Dépendances de dev :
     `@modelcontextprotocol/sdk`, `zod`. Testé par `tests/mcp.test.ts` (client MCP en mémoire).
+30. **Recherche par envie (embeddings)** (13 déc. 2026, Salim, bonus Advanced AI) : tool MCP
+    `search_by_vibe`. Modèle local `Xenova/multilingual-e5-small` (q8, ~120 Mo, téléchargé une
+    fois depuis Hugging Face via `@huggingface/transformers`, aucune clé, rien n'est envoyé en
+    ligne à l'usage). Texte d'une destination = accroche + cadre + activités + restos ; les 40
+    vecteurs (384 dimensions) sont versionnés dans `mcp/embeddings.json` (`npm run embeddings`),
+    et `tests/vibe.test.ts` échoue s'ils ne correspondent plus aux descriptions. Flux : les
+    embeddings donnent une SHORTLIST, puis le moteur déterministe choisit les 3 options dedans
+    (« rappeler large, puis décider »). Choix du modèle mesuré (`npm run eval:embeddings`,
+    8 requêtes) : e5-small hit@5 100 % / MRR 0,88 ; paraphrase-MiniLM 75 % / 0,69 ; mots en
+    commun 63 % / 0,48. Limites : petit jeu de test écrit par nous ; scores serrés (≈ 0,80–0,85) ;
+    le modèle capte des associations (« partiels » → ville étudiante) plutôt que l'intention ;
+    avec 40 destinations, la shortlist n'est pas indispensable — elle le devient à l'échelle de
+    milliers d'offres. pgvector (Supabase) écarté pour la démo : il toucherait au projet en ligne.

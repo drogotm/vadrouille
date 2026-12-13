@@ -38,11 +38,12 @@ const BANDE: FakeMember[] = [
 ];
 
 describe('serveur MCP', () => {
-  it('expose 4 tools en lecture seule, 2 resources et 1 prompt', async () => {
+  it('expose 5 tools en lecture seule, 2 resources et 1 prompt', async () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
       'booking_links',
       'estimate_budget',
+      'search_by_vibe',
       'search_destinations',
       'simulate_group',
     ]);
